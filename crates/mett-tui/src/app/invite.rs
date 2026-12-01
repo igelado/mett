@@ -1,4 +1,5 @@
-//! Answering a meeting invitation: `accept-invite`, `tentative-invite` and
+//! Answering a meeting invitation or removing a cancelled meeting.
+//! The response actions are `accept-invite`, `tentative-invite` and
 //! `decline-invite`, in the pager. For a meeting that repeats, the answer
 //! is for the occurrence the message is about or for the series; then
 //! comes a comment, and whether the organizer is told.
@@ -22,6 +23,13 @@ pub(super) struct Answering {
     request: Option<RequestId>,
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct RemovingEvent {
+    message: MessageId,
+    invitation: Invitation,
+    request: Option<RequestId>,
+}
+
 /// What the question about an answer starts with.
 fn verb(rsvp: Rsvp) -> &'static str {
     match rsvp {
@@ -41,16 +49,115 @@ fn done(rsvp: Rsvp) -> &'static str {
 }
 
 impl App {
-    /// Handles the actions that answer an invitation. Returns `None` for
+    /// Handles the actions for calendar messages. Returns `None` for
     /// other actions.
     pub(super) fn on_invite_action(&mut self, action: Action) -> Option<Vec<Effect>> {
         let rsvp = match action {
             Action::AcceptInvite => Rsvp::Accept,
             Action::TentativeInvite => Rsvp::Tentative,
             Action::DeclineInvite => Rsvp::Decline,
+            Action::RemoveCancelledEvent => return Some(self.begin_event_removal()),
             _ => return None,
         };
         Some(self.begin_answer(rsvp))
+    }
+
+    /// Which calendar actions can be taken on the open message.
+    pub(crate) fn calendar_actions(&self) -> &'static [(Action, &'static str)] {
+        let Screen::Pager(pager) = self.screen() else {
+            return &[];
+        };
+        let Some(invitation) = pager.message.as_ref().and_then(|m| m.invitation.as_ref()) else {
+            return &[];
+        };
+        if invitation.can_answer() && self.answering.is_none() {
+            &[
+                (Action::AcceptInvite, "Accept"),
+                (Action::DeclineInvite, "Decline"),
+                (Action::TentativeInvite, "Tentative"),
+            ]
+        } else if invitation.cancelled_event().is_some() && self.removing_event.is_none() {
+            &[(Action::RemoveCancelledEvent, "Remove from calendar")]
+        } else {
+            &[]
+        }
+    }
+
+    fn begin_event_removal(&mut self) -> Vec<Effect> {
+        if self.removing_event.is_some() {
+            self.fail("Please wait: a cancelled meeting is still being removed.");
+            return Vec::new();
+        }
+        let Screen::Pager(pager) = self.screen() else {
+            self.fail("Open the cancellation to remove its meeting.");
+            return Vec::new();
+        };
+        let Some(message) = &pager.message else {
+            self.fail("The message is still loading.");
+            return Vec::new();
+        };
+        let Some(invitation) = message
+            .invitation
+            .as_ref()
+            .filter(|invitation| invitation.cancelled_event().is_some())
+        else {
+            self.fail("This message has no cancelled meeting to remove.");
+            return Vec::new();
+        };
+        self.removing_event = Some(RemovingEvent {
+            message: pager.id.clone(),
+            invitation: invitation.clone(),
+            request: None,
+        });
+        self.input = Some(Input::YesNo {
+            prompt: "Remove the cancelled meeting from your calendar?".into(),
+            default: false,
+            question: Question::RemoveCancelledEvent,
+        });
+        Vec::new()
+    }
+
+    pub(super) fn confirm_event_removal(&mut self, confirm: bool) -> Vec<Effect> {
+        let Some(mut removing) = self.removing_event.take_if(|r| r.request.is_none()) else {
+            return Vec::new();
+        };
+        if !confirm {
+            return Vec::new();
+        }
+        let request = self.request(Request::RemoveCancelledEvent {
+            id: removing.message.clone(),
+            invitation: removing.invitation.clone(),
+        });
+        removing.request = Some(effect_id(&request));
+        self.removing_event = Some(removing);
+        self.status.info("Removing cancelled meeting...");
+        vec![request]
+    }
+
+    pub(super) fn on_cancelled_event_removed(
+        &mut self,
+        id: RequestId,
+        result: mett_core::Result<()>,
+    ) -> Vec<Effect> {
+        let Some(removing) = self.removing_event.take_if(|r| r.request == Some(id)) else {
+            return Vec::new();
+        };
+        if let Err(e) = result {
+            self.report(e);
+            return Vec::new();
+        }
+        for screen in &mut self.screens {
+            if let Screen::Pager(pager) = screen
+                && pager.id == removing.message
+                && let Some(invitation) = pager.message.as_mut().and_then(|m| m.invitation.as_mut())
+                && invitation.cancelled_event() == removing.invitation.cancelled_event()
+            {
+                invitation.event = None;
+            }
+        }
+        self.status
+            .info("Cancelled meeting removed from your calendar.");
+        Vec::new()
     }
 
     fn begin_answer(&mut self, rsvp: Rsvp) -> Vec<Effect> {

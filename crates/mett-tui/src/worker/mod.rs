@@ -68,6 +68,13 @@ pub enum Request {
         /// The answer.
         answer: Answer,
     },
+    /// Remove the calendar item a cancellation refers to.
+    RemoveCancelledEvent {
+        /// The cancellation message.
+        id: MessageId,
+        /// The cancelled meeting.
+        invitation: Invitation,
+    },
     /// List a message's attachments.
     ListAttachments(MessageId),
     /// Fetch an attachment's content.
@@ -144,6 +151,8 @@ pub enum Event {
     FlagsUpdated(Result<()>),
     /// Outcome of [`Request::AnswerInvitation`].
     InvitationAnswered(Result<()>),
+    /// Outcome of [`Request::RemoveCancelledEvent`].
+    CancelledEventRemoved(Result<()>),
     /// Outcome of [`Request::ListAttachments`].
     AttachmentsListed(Result<Vec<Attachment>>),
     /// Outcome of [`Request::FetchAttachment`].
@@ -339,6 +348,9 @@ async fn serve<S: MailStore + MailSender>(store: &S, request: Request) -> Event 
             invitation,
             answer,
         } => Event::InvitationAnswered(store.answer_invitation(&id, &invitation, &answer).await),
+        Request::RemoveCancelledEvent { id, invitation } => {
+            Event::CancelledEventRemoved(store.remove_cancelled_event(&id, &invitation).await)
+        }
         Request::ListAttachments(id) => Event::AttachmentsListed(store.list_attachments(&id).await),
         Request::FetchAttachment(id, attachment) => {
             Event::AttachmentFetched(store.fetch_attachment(&id, &attachment).await)

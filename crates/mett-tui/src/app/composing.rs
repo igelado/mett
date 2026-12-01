@@ -110,6 +110,8 @@ pub enum Question {
     InviteComment,
     /// Whether the organizer is told the answer.
     InviteNotify,
+    /// Whether to remove the cancelled meeting from the calendar.
+    RemoveCancelledEvent,
     /// What to query for (`Q`).
     Query,
     /// The name of an alias being made (`a`).
@@ -582,6 +584,7 @@ impl App {
                 self.question_message = None;
             }
             Question::Search | Question::Limit | Question::Command | Question::AttachFile => {}
+            Question::RemoveCancelledEvent => return self.confirm_event_removal(false),
             Question::SaveAttachment | Question::Query => {}
             Question::AliasName | Question::AliasAddress => {
                 self.new_alias = None;
@@ -680,6 +683,7 @@ impl App {
                 }
                 return self.deliver(Delivery::Send);
             }
+            Question::RemoveCancelledEvent => return self.confirm_event_removal(answer),
             Question::InviteNotify => return self.answer_notify(answer),
             Question::Purge => return self.answer_purge(answer),
             Question::Overwrite => return self.answer_overwrite(answer),

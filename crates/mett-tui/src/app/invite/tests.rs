@@ -271,3 +271,79 @@ fn the_index_asks_to_open_the_message() {
     act(&mut app, Action::AcceptInvite);
     assert_eq!(app.status, "Open the message to answer its invitation.");
 }
+
+#[test]
+fn pager_lists_the_current_calendar_keys() {
+    use crate::keymap::{Key, Menu};
+
+    let help = |app: &App| crate::view::help_line(app, &app.keymap, Menu::Pager);
+    let mut app = showing(Some(invitation(false)));
+    assert!(help(&app).starts_with("^A:Accept  ^D:Decline  ^T:Tentative"));
+    app.keymap
+        .bind_action(Menu::Pager, Key::ctrl('a'), Action::Noop);
+    app.keymap
+        .bind_action(Menu::Pager, Key::char('A'), Action::AcceptInvite);
+    assert!(help(&app).starts_with("A:Accept  ^D:Decline  ^T:Tentative"));
+
+    let mut invite = invitation(false);
+    invite.kind = InvitationKind::Accepted;
+    assert!(!help(&showing(Some(invite.clone()))).contains(":Accept"));
+    invite.kind = InvitationKind::Cancellation;
+    assert!(help(&showing(Some(invite.clone()))).starts_with("^R:Remove from calendar"));
+    invite.event = None;
+    assert!(!help(&showing(Some(invite))).contains(":Remove"));
+    assert!(!help(&showing(None)).contains(":Accept"));
+}
+
+#[test]
+fn removes_only_a_linked_cancellation_after_confirmation() {
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+
+    assert!(
+        act(
+            &mut showing(Some(invitation(false))),
+            Action::RemoveCancelledEvent
+        )
+        .is_empty()
+    );
+    let mut cancellation = invitation(false);
+    cancellation.kind = InvitationKind::Cancellation;
+    cancellation.in_series = true;
+    let mut app = showing(Some(cancellation.clone()));
+    let remove_key = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
+    assert!(app.update(crate::app::Msg::Key(remove_key)).is_empty());
+    assert_eq!(
+        prompt(&app),
+        "Remove the cancelled meeting from your calendar?"
+    );
+    assert!(key(&mut app, KeyCode::Enter).is_empty());
+    assert!(app.removing_event.is_none());
+
+    act(&mut app, Action::RemoveCancelledEvent);
+    let effects = key(&mut app, KeyCode::Char('y'));
+    let (id, request) = sent(&effects);
+    assert_eq!(
+        request,
+        Request::RemoveCancelledEvent {
+            id: MessageId::new("m0"),
+            invitation: cancellation,
+        }
+    );
+    assert!(act(&mut app, Action::RemoveCancelledEvent).is_empty());
+    respond(&mut app, id, Event::CancelledEventRemoved(Err(offline())));
+    assert!(!app.calendar_actions().is_empty());
+
+    act(&mut app, Action::RemoveCancelledEvent);
+    let effects = key(&mut app, KeyCode::Char('y'));
+    respond(
+        &mut app,
+        first_request(&effects),
+        Event::CancelledEventRemoved(Ok(())),
+    );
+    assert!(app.calendar_actions().is_empty());
+    assert!(lines(&app).contains("cancelled"));
+    assert_eq!(
+        app.status.text(),
+        "Cancelled meeting removed from your calendar."
+    );
+}

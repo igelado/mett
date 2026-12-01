@@ -228,6 +228,19 @@ pub trait MailStore: Send + Sync {
         )))
     }
 
+    /// Removes the calendar item linked to a cancellation while keeping the message.
+    /// An item already gone from the calendar counts as removed.
+    fn remove_cancelled_event(
+        &self,
+        id: &MessageId,
+        invitation: &Invitation,
+    ) -> impl Future<Output = Result<()>> + Send {
+        let _ = (id, invitation);
+        std::future::ready(Err(crate::Error::Backend(
+            "this mailbox can't remove cancelled meetings".into(),
+        )))
+    }
+
     /// What the backend can do beyond the required calls. Read each time
     /// it matters, not once: a backend may learn more once connected.
     /// A wrapper forwards this one method to the store it wraps.

@@ -323,6 +323,16 @@ impl Invitation {
         !(scope == Scope::Occurrence && (self.series_master || self.recurrence.is_some()))
     }
 
+    /// The calendar item a current cancellation allows the attendee to remove.
+    pub fn cancelled_event(&self) -> Option<&str> {
+        self.event.as_deref().filter(|event| {
+            self.kind == InvitationKind::Cancellation
+                && self.reply != Reply::Organizer
+                && !self.out_of_date
+                && !event.is_empty()
+        })
+    }
+
     /// Why the message can't be answered, if it can't.
     pub fn cannot_answer(&self) -> Option<&'static str> {
         if self.reply == Reply::Organizer {

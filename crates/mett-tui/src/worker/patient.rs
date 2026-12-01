@@ -161,6 +161,11 @@ impl<S: MailStore> MailStore for Patient<'_, S> {
             .await
     }
 
+    async fn remove_cancelled_event(&self, id: &MessageId, invitation: &Invitation) -> Result<()> {
+        self.patiently(|| self.store.remove_cancelled_event(id, invitation))
+            .await
+    }
+
     async fn save_draft(&self, draft: &Draft) -> Result<MessageId> {
         self.patiently(|| self.store.save_draft(draft)).await
     }

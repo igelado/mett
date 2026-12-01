@@ -193,6 +193,14 @@ impl MailStore for Mailbox {
         either!(self, s => s.answer_invitation(id, invitation, answer).await)
     }
 
+    async fn remove_cancelled_event(
+        &self,
+        id: &MessageId,
+        invitation: &Invitation,
+    ) -> PortResult<()> {
+        either!(self, s => s.remove_cancelled_event(id, invitation).await)
+    }
+
     async fn save_draft(&self, draft: &Draft) -> PortResult<MessageId> {
         either!(self, s => s.save_draft(draft).await)
     }

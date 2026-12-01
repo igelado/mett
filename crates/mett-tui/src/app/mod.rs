@@ -518,6 +518,8 @@ pub struct App {
     page_size: u32,
     /// An answer to an invitation being asked about, or sent.
     answering: Option<invite::Answering>,
+    /// A cancelled meeting being confirmed or removed.
+    removing_event: Option<invite::RemovingEvent>,
     /// The attachment being fetched, and what for.
     fetching: Option<attachments::Fetching>,
     /// The file being read (to attach) or saved: keys wait for it, as in
@@ -650,6 +652,7 @@ impl App {
             next_request: 0,
             last_draft: 0,
             page_size: settings.page_size,
+            removing_event: None,
             answering: None,
             fetching: None,
             file_wait: None,
@@ -1478,6 +1481,9 @@ impl App {
             Event::FoldersListed(result) => return self.on_folders_listed(id, result),
             Event::AttachmentsListed(result) => return self.on_attachments_listed(id, result),
             Event::AttachmentFetched(result) => return self.on_attachment_fetched(id, result),
+            Event::CancelledEventRemoved(result) => {
+                return self.on_cancelled_event_removed(id, result);
+            }
             Event::InvitationAnswered(result) => return self.on_invitation_answered(id, result),
             Event::Queried(result) => return self.on_queried(id, result),
             Event::MailboxesChecked(checked) => {
