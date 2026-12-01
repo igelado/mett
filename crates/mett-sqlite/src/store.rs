@@ -1120,6 +1120,29 @@ impl<S: MailStore> MailStore for CachedStore<S> {
         Ok(())
     }
 
+    async fn remove_cancelled_event(&self, id: &MessageId, invitation: &Invitation) -> Result<()> {
+        self.inner.remove_cancelled_event(id, invitation).await?;
+        self.wrote();
+        if self.caching() {
+            let id = id.clone();
+            let event = invitation.cancelled_event().map(str::to_owned);
+            let _ = self
+                .with_cache(move |db| {
+                    if let Some(mut message) = db.message(&id)?
+                        && let Some(kept) = &mut message.invitation
+                        && kept.event.is_some()
+                        && kept.cancelled_event() == event.as_deref()
+                    {
+                        kept.event = None;
+                        db.keep_body(&message)?;
+                    }
+                    Ok(())
+                })
+                .await;
+        }
+        Ok(())
+    }
+
     async fn save_draft(&self, draft: &Draft) -> Result<MessageId> {
         let saved = self.inner.save_draft(draft).await;
         self.wrote();

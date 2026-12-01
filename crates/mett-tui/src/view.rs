@@ -780,13 +780,19 @@ fn available(app: &App, action: Action) -> bool {
 }
 
 /// `q:Quit  j:Next  …`, from the current key bindings.
-fn help_line(app: &App, keymap: &Keymap, menu: Menu) -> String {
+pub(crate) fn help_line(app: &App, keymap: &Keymap, menu: Menu) -> String {
     let entries = HELP
         .iter()
         .find(|(m, _)| *m == menu)
         .map_or(&[][..], |(_, entries)| entries);
-    entries
+    let calendar = if menu == Menu::Pager {
+        app.calendar_actions()
+    } else {
+        &[]
+    };
+    calendar
         .iter()
+        .chain(entries)
         .filter(|(action, _)| available(app, *action))
         .filter_map(|(action, label)| {
             keymap

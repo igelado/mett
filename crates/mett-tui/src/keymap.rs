@@ -341,6 +341,7 @@ impl Keymap {
             (Key::ctrl('a'), AcceptInvite),
             (Key::ctrl('t'), TentativeInvite),
             (Key::ctrl('d'), DeclineInvite),
+            (Key::ctrl('r'), RemoveCancelledEvent),
             // The accounts' tabs (a mett addition).
             (Key::alt('n'), NextAccount),
             (Key::alt('p'), PreviousAccount),
@@ -652,6 +653,7 @@ mod tests {
         for (key, answer) in [
             ('a', Action::AcceptInvite),
             ('t', Action::TentativeInvite),
+            ('r', Action::RemoveCancelledEvent),
             ('d', Action::DeclineInvite),
         ] {
             for menu in [Menu::Index, Menu::Pager] {

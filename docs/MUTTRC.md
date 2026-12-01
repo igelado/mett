@@ -330,13 +330,15 @@ underlined by default), `sidebar_divider` and, from neomutt,
 A message that invites to a meeting shows it with the headers in the pager:
 `Meeting:`, `When:` (in the local time zone), `Repeats:`, `Where:`,
 `Organizer:`, `Attendees:` and `Your reply:`. mett's own functions, in the
-index and the pager (the pager, once the message is open), answer it:
+index and the pager act on the open message. The pager's help line shows
+the active shortcuts available for that message.
 
 | Function | Default key | Answer |
 |----------|-------------|--------|
 | `<accept-invite>` | `^A` | Accept. |
 | `<tentative-invite>` | `^T` | Accept tentatively. |
 | `<decline-invite>` | `^D` | Decline. |
+| `<remove-cancelled-event>` | `^R` | Remove the cancelled meeting from your calendar. |
 
 For a meeting that repeats, mett asks first whether the answer is for the
 `[o]ccurrence` the message is about (the first, for an invitation to a new
@@ -346,7 +348,11 @@ records it. The answer is always put in your calendar. The pager shows the new `
 sent. A cancellation, an attendee's answer, a request that is out of date
 and a meeting you organize can't be answered.
 
-With Graph, answering needs the `Calendars.ReadWrite` permission
+Open a cancellation and press `^R` to remove the associated calendar item.
+Confirm the prompt to remove the event or occurrence linked to the message.
+The cancellation email stays in your mailbox.
+
+With Graph, answering and removing cancelled meetings need the `Calendars.ReadWrite` permission
 (`msgraph_scopes`, see `CONFIG-OFFICE365.md`); EWS has it already.
 
 ### 4.11 The built-in editor

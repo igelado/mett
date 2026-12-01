@@ -132,6 +132,7 @@ actions! {
     AcceptInvite => "accept-invite", "Accept the meeting the message invites to";
     TentativeInvite => "tentative-invite", "Tentatively accept the meeting the message invites to";
     DeclineInvite => "decline-invite", "Decline the meeting the message invites to";
+    RemoveCancelledEvent => "remove-cancelled-event", "Remove the cancelled meeting from your calendar";
     NextAccount => "next-account", "Go to the next account's tab";
     PreviousAccount => "previous-account", "Go to the previous account's tab";
     Search => "search", "Search with a pattern (in the pager, the text)";

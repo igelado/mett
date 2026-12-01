@@ -622,6 +622,34 @@ impl<A: Authenticator> MailStore for GraphMailStore<A> {
             })
     }
 
+    async fn remove_cancelled_event(&self, id: &MessageId, invitation: &Invitation) -> Result<()> {
+        let event = invitation
+            .cancelled_event()
+            .filter(|event| *event != id.as_str())
+            .ok_or_else(|| {
+                Error::Backend("the message has no cancelled meeting to remove".into())
+            })?;
+        let url = self.url(&["me", "events", event]);
+        let about = About {
+            kind: "calendar event",
+            id: event,
+        };
+        match self.send(self.request(Method::DELETE, url), about).await {
+            Ok(_) | Err(Error::NotFound { .. }) => Ok(()),
+            Err(Error::Auth(detail))
+                if ["denied", "forbidden"]
+                    .iter()
+                    .any(|word| detail.to_lowercase().contains(word)) =>
+            {
+                Err(Error::Backend(format!(
+                    "{detail}: removing cancelled meetings needs the Calendars.ReadWrite \
+                     permission; add it to msgraph_scopes and sign in again"
+                )))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     fn capabilities(&self) -> mett_core::Capabilities {
         mett_core::Capabilities {
             can_sync: true,

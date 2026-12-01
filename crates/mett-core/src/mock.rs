@@ -551,6 +551,23 @@ impl MailStore for MemoryStore {
         Ok(())
     }
 
+    async fn remove_cancelled_event(
+        &self,
+        id: &MessageId,
+        invitation: &crate::Invitation,
+    ) -> Result<()> {
+        let event = invitation.cancelled_event().ok_or_else(|| {
+            Error::Backend("the message has no cancelled meeting to remove".into())
+        })?;
+        let mut state = self.state();
+        if let Some(kept) = &mut state.message_mut(id)?.invitation
+            && kept.cancelled_event() == Some(event)
+        {
+            kept.event = None;
+        }
+        Ok(())
+    }
+
     fn capabilities(&self) -> crate::Capabilities {
         let state = self.state();
         crate::Capabilities {

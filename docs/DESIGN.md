@@ -447,6 +447,13 @@ series or one occurrence; for one occurrence, EWS finds the occurrence's
 calendar item in a calendar view and Graph finds the series' instance. Times of a meeting of whole days are
 midnights (UTC) of its dates, so they show as dates in any time zone.
 
+The pager shows the active bindings for the calendar actions available on
+the open message. For a cancellation with a linked calendar item, the user
+can confirm removal with `MailStore::remove_cancelled_event`. The adapter
+targets that exact item, preserving the email and any other occurrences.
+Graph deletes the event and EWS moves the item to Deleted Items without
+sending a cancellation. An item already gone counts as removed.
+
 ### 5.11 Several accounts
 
 mutt has none, so mett's own design: every account is a complete,

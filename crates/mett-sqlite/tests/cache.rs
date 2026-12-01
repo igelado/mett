@@ -261,6 +261,43 @@ async fn an_answer_is_kept_for_when_the_server_cannot_say() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_removed_calendar_item_is_absent_when_reading_the_cancellation_offline() {
+    use mett_core::{Invitation, InvitationKind, Reply};
+
+    let invitation = Invitation {
+        kind: InvitationKind::Cancellation,
+        title: None,
+        start: Some(at(0)),
+        end: None,
+        all_day: false,
+        location: None,
+        organizer: None,
+        attendees: Vec::new(),
+        recurrence: None,
+        reply: Reply::Accepted,
+        out_of_date: false,
+        response_requested: false,
+        in_series: false,
+        series_master: false,
+        event: Some("event".into()),
+    };
+    let store = cached(mailbox(1)).unwrap();
+    listing(&store, 10).await;
+    let id = MessageId::new("m0");
+    store.inner().set_invitation(&id, Some(invitation.clone()));
+    store.fetch_message(&id).await.unwrap();
+    store
+        .remove_cancelled_event(&id, &invitation)
+        .await
+        .unwrap();
+    assert!(store.inner().fetch_message(&id).await.is_ok());
+    store.inner().delete_message(&id).await.unwrap();
+    let kept = store.fetch_message(&id).await.unwrap().invitation.unwrap();
+    assert_eq!(kept.kind, InvitationKind::Cancellation);
+    assert_eq!(kept.event, None);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_answer_for_one_occurrence_leaves_the_series_reply_in_the_store() {
     use mett_core::{Answer, Invitation, InvitationKind, Recurrence, RecurrenceUnit};
     use mett_core::{Reply, Rsvp, Scope};

@@ -849,6 +849,33 @@ impl<A: Authenticator + 'static> MailStore for EwsMailStore<A> {
         Ok(())
     }
 
+    async fn remove_cancelled_event(&self, id: &MessageId, invitation: &Invitation) -> Result<()> {
+        let event = invitation
+            .cancelled_event()
+            .filter(|event| *event != id.as_str())
+            .ok_or_else(|| {
+                Error::Backend("the message has no cancelled meeting to remove".into())
+            })?;
+        let about = About {
+            kind: "calendar item",
+            id: event,
+        };
+        let body = format!(
+            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\">\
+             <m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+            item_id_xml(event)
+        );
+        let result = async {
+            let xml = self.call(&body, about).await?;
+            only_message(&parse(&xml)?, about).map(drop)
+        }
+        .await;
+        match result {
+            Err(Error::NotFound { .. }) => Ok(()),
+            result => result,
+        }
+    }
+
     fn capabilities(&self) -> mett_core::Capabilities {
         mett_core::Capabilities {
             can_sync: true,

@@ -3166,3 +3166,38 @@ async fn an_invitation_without_its_event_cannot_be_answered() {
     );
     assert!(server.received_requests().await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn removes_only_the_linked_calendar_occurrence_and_can_repeat_the_request() {
+    let server = MockServer::start().await;
+    route("DELETE", "/me/events/occ1")
+        .respond_with(ResponseTemplate::new(204))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    route("DELETE", "/me/events/occ1")
+        .respond_with(graph_error(404, "ErrorItemNotFound", "Already removed"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let store = store(&server);
+    let id = MessageId::new("cancellation");
+    let mut occurrence = meeting(false, "occ1");
+    occurrence.in_series = true;
+    assert!(
+        store
+            .remove_cancelled_event(&id, &occurrence)
+            .await
+            .is_err()
+    );
+    occurrence.kind = mett_core::InvitationKind::Cancellation;
+    store
+        .remove_cancelled_event(&id, &occurrence)
+        .await
+        .unwrap();
+    store
+        .remove_cancelled_event(&id, &occurrence)
+        .await
+        .unwrap();
+}

@@ -2015,3 +2015,24 @@ async fn an_occurrence_needs_the_meeting_in_the_calendar() {
             .all(|r| !String::from_utf8_lossy(&r.body).contains("CreateItem"))
     );
 }
+
+#[tokio::test]
+async fn moves_the_linked_calendar_occurrence_to_deleted_items_without_a_response() {
+    let server = MockServer::start().await;
+    ews("<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\">")
+        .and(body_string_contains(
+            "<m:ItemIds><t:ItemId Id=\"occ1\"/></m:ItemIds>",
+        ))
+        .respond_with(success("DeleteItem", ""))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut occurrence = meeting(false);
+    occurrence.kind = mett_core::InvitationKind::Cancellation;
+    occurrence.in_series = true;
+    occurrence.event = Some("occ1".into());
+    store(&server)
+        .remove_cancelled_event(&MessageId::new("cancellation"), &occurrence)
+        .await
+        .unwrap();
+}
