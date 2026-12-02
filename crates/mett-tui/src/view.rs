@@ -1461,18 +1461,19 @@ mod tests {
     }
 
     #[test]
-    fn a_collapsed_thread_with_unread_mail_folded_in_shows_as_unread() {
-        // Threads "a" (a0, a1) and "b" (b0, b1): only a1 is unread.
+    fn collapsed_threads_show_the_hidden_count_and_unread_status() {
+        // Threads "a" (a0, a1) and "b" (b0, b1), and a singleton. Only a1 is unread.
         let messages = [
             ("b1", "b", 1),
             ("a1", "a", 1),
             ("b0", "b", 0),
             ("a0", "a", 0),
+            ("single", "single", 0),
         ]
         .into_iter()
         .enumerate()
         .map(|(i, (id, conversation, depth))| {
-            let mut m = mock::message(id, "in", "Plans", received(-(i as i64))).summary;
+            let mut m = mock::message(id, "in", id, received(-(i as i64))).summary;
             m.flags.read = id != "a1";
             m.thread = Some(mett_core::ThreadPosition {
                 conversation: conversation.into(),
@@ -1492,18 +1493,28 @@ mod tests {
             .position(|m| m.id.as_str() == "a0")
             .unwrap();
         act(&mut app, Action::CollapseThread);
-        let lines = sized_screen(&app, WIDTH, HEIGHT);
-        let row = |id: &str| {
-            let i = app
-                .index
+        let row = |app: &App, id: &str| {
+            app.index
                 .messages
                 .iter()
                 .position(|m| m.id.as_str() == id)
-                .unwrap();
-            lines[i + 1].clone()
+                .unwrap()
+                + 1
         };
-        assert!(row("a0").starts_with("   1 N"), "{lines:#?}");
-        assert!(row("b0").starts_with("   2  "), "{lines:#?}");
+        let lines = screen(&app);
+        let unread = &lines[row(&app, "a0")];
+        let read = &lines[row(&app, "b0")];
+        assert_eq!(unread.as_bytes()[5], b'N', "{unread}");
+        assert_eq!(read.as_bytes()[5], b' ', "{read}");
+        assert!(unread.ends_with("(#001) a0"), "{unread}");
+        assert!(read.ends_with("(#001) b0"), "{read}");
+        assert!(!lines[row(&app, "single")].contains("(#"));
+
+        act(&mut app, Action::CollapseThread);
+        let lines = screen(&app);
+        assert!(!lines[row(&app, "a0")].contains("(#"));
+        assert!(!lines[row(&app, "a1")].contains("(#"));
+        assert!(lines[row(&app, "b0")].ends_with("(#001) b0"));
     }
 
     #[test]

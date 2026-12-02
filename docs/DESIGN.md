@@ -220,7 +220,9 @@ The view runs for every frame and every visible row, so it keeps its
 per-frame work small. Format strings (`index_format` and the others) are
 compiled once into tokens, found again by their text (`format::compile`),
 so a changed variable simply gets a new entry; `strftime` formats are
-parsed once likewise. Rows are expanded in one pass into one buffer,
+parsed once likewise. The default index format uses Mutt's `%M` to show
+the hidden-message count before a collapsed thread's subject. Rows are
+expanded in one pass into one buffer,
 tracking the width as they go (the line is measured again only where a
 combining character could join its neighbour), and plain ASCII lines
 skip grapheme segmentation. The open folder's unread and flagged counts
