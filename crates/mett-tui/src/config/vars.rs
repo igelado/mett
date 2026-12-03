@@ -148,7 +148,11 @@ pub const VARS: &[Var] = &[
     var("imap_user", Kind::String, ""),
     var("include", Kind::Quad, "ask-yes"),
     var("indent_string", Kind::String, "> "),
-    var("index_format", Kind::String, "%4C %Z %{%b %d} %-15.15L  %s"),
+    var(
+        "index_format",
+        Kind::String,
+        "%4C %Z %{%b %d} %-15.15L  %?M?(#%03M) ?%s",
+    ),
     var("mail_check", Kind::Number, "5"),
     var("mbox", Kind::Path, "~/mbox"),
     var("metoo", Kind::Bool, "no"),
